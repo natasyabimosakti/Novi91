@@ -1544,15 +1544,33 @@ window.initBabonLogic = function (namagroup19, Comment19, comment19) {
         ToastProfile = "";
 
         // Kirim laporan Online awal secepatnya (termasuk di homepage m.facebook.com saat ganti sesi via Kiwi Extension)
-        // tanpa menunggu grouptToPost, agar http://103.250.10.250:3000/ langsung update nama akun!
+        // tanpa menunggu grouptToPost, agar http://103.250.10.250:3000/ langsung update nama akun / status Unknown saat logout!
+        let unknownReported = false;
+        const reportLogoutUnknown = (prof, reason) => {
+            if (!prof || unknownReported) return;
+            unknownReported = true;
+            nama_FB_Global = "Unknown";
+            console.log(`⚠️ Belum Login / Logout Terdeteksi (${reason}): Profile=${prof} | Akun=Unknown`);
+            kirimDataKeLokal({
+                "type": "Online",
+                "profile": prof,
+                "account": {
+                    [SCRIPT_NAME]: "Unknown"
+                }
+            });
+        };
+
         (async () => {
-            const deadline = Date.now() + 8000;
+            const startTime = Date.now();
+            const deadline = startTime + 12000;
             while (Date.now() < deadline) {
                 const curProfile = getToastProfile();
-                if (!nama_FB_Global || nama_FB_Global === "Unknown") {
+                const hasCUser = /(?:^|;\s*)c_user=\d+/.test(document.cookie);
+                if (hasCUser && (!nama_FB_Global || nama_FB_Global === "Unknown")) {
                     nama_FB_Global = await getFacebookName();
                 }
-                if (curProfile && nama_FB_Global && nama_FB_Global !== "Unknown") {
+                if (curProfile && hasCUser && nama_FB_Global && nama_FB_Global !== "Unknown") {
+                    unknownReported = false;
                     console.log(`✅ Online Awal Terkirim: Profile=${curProfile} | Akun=${nama_FB_Global}`);
                     kirimDataKeLokal({
                         "type": "Online",
@@ -1563,32 +1581,45 @@ window.initBabonLogic = function (namagroup19, Comment19, comment19) {
                     });
                     break;
                 }
-                const hasCUser = /(?:^|;\s*)c_user=\d+/.test(document.cookie);
-                const isLoginPage = location.pathname.toLowerCase().includes('/login') ||
-                    !!document.querySelector('input[name="email"], input[name="pass"]');
-                if (curProfile && !hasCUser && isLoginPage) {
-                    console.log(`⚠️ Belum Login Terdeteksi: Profile=${curProfile} | Akun=Unknown`);
-                    kirimDataKeLokal({
-                        "type": "Online",
-                        "profile": curProfile,
-                        "account": {
-                            [SCRIPT_NAME]: "Unknown"
-                        }
-                    });
+                const pathLow = location.pathname.toLowerCase();
+                const searchLow = location.search.toLowerCase();
+                const isLoginPage = pathLow.includes('/login') ||
+                    pathLow.includes('/unified/login') ||
+                    searchLow.includes('next=') ||
+                    !!document.querySelector('input[name="email"], input[name="pass"], input[name="m_login_email"], input[type="password"]');
+                if (curProfile && !hasCUser && (isLoginPage || (Date.now() - startTime >= 2500))) {
+                    reportLogoutUnknown(curProfile, isLoginPage ? "halaman login" : "tanpa cookie c_user");
                     break;
                 }
                 await new Promise(r => setTimeout(r, 700));
             }
         })();
 
+        // Pantau berkala jika akun tiba-tiba logout di tengah sesi (cookie c_user hilang)
+        setInterval(() => {
+            const curProfile = getToastProfile();
+            const hasCUser = /(?:^|;\s*)c_user=\d+/.test(document.cookie);
+            if (!hasCUser) {
+                if (curProfile) reportLogoutUnknown(curProfile, "sesi logout");
+            } else {
+                unknownReported = false;
+            }
+        }, 10000);
+
         var kiriminterval = setInterval(async () => {
             // Selalu coba cari ToastProfile & nama akun jika masih kosong/Unknown
-            getToastProfile();
+            const curProfile = getToastProfile();
+            const hasCUser = /(?:^|;\s*)c_user=\d+/.test(document.cookie);
+            if (!hasCUser) {
+                if (curProfile) reportLogoutUnknown(curProfile, "menunggu standby tanpa c_user");
+                return;
+            }
             if (!nama_FB_Global || nama_FB_Global === "Unknown") {
                 nama_FB_Global = await getFacebookName();
             }
 
             if (grouptToPost.length > 0 && ToastProfile !== "" && nama_FB_Global !== "Unknown") {
+                unknownReported = false;
                 console.log(`✅ Standby Siap & Terkirim: Profile=${ToastProfile} | Akun=${nama_FB_Global} | Grup=${grouptToPost}`);
                 kirimDataKeLokal({
                     "type": "Online",
