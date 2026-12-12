@@ -1683,15 +1683,15 @@ window.initBabonLogic = function (namagroup19, Comment19, comment19) {
                 return;
             }
 
-            if (button && typeof button.click === 'function') {
-                const btnText = (button.textContent || '').toLowerCase();
-                if ((btnText.includes("gabung") || btnText.includes("join")) && !btnText.includes("batalkan")) {
-                    console.log('✅ Tombol Gabung Grup ditemukan, klik sekarang...');
-                    button.click();
-                    clearInterval(interval);
-                    return;
-                }
-            }
+           // if (button && typeof button.click === 'function') {
+             //   const btnText = (button.textContent || '').toLowerCase();
+             //   if ((btnText.includes("gabung") || btnText.includes("join")) && !btnText.includes("batalkan")) {
+              //      console.log('✅ Tombol Gabung Grup ditemukan, klik sekarang...');
+              //      button.click();
+               //     clearInterval(interval);
+              //      return;
+              //  }
+         //   }
 
             if (attempts >= 10) {
                 clearInterval(interval);
